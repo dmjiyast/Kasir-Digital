@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kasir Jiyast Mentai - Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .receipt-font { font-family: 'Courier New', Courier, monospace; }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background: #ea580c; border-radius: 10px; }
+        .payment-option input:checked + label { border-color: #ea580c; background-color: #fff7ed; }
+        
+        .category-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease-out;
+        }
+        .category-active .category-content {
+            max-height: 1000px;
+        }
+        .category-active .chevron-icon {
+            transform: rotate(180deg);
+        }
+
+        @media print {
+            body * { visibility: hidden; }
+            #receipt-modal, #receipt-modal *, #closing-report-content, #closing-report-content * { visibility: visible; }
+            .no-print { display: none !important; }
+        }
+
+        .modal-fade-in {
+            animation: fadeIn 0.3s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 min-h-screen flex flex-col">
+
+    <!-- Modal Input Awal -->
+    <div id="setup-modal" class="fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-[100] hidden">
+        <div class="bg-white rounded-2xl p-8 max-w-md w-full shadow-2xl">
+            <div class="text-center mb-6">
+                <img src="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEiTP_ASczFu5plhK7npdhU2SCMk2fvFvwukpzSPRkKh2osQ9INco4XUMtDTWeTRb9RnFxPY9RiNz76TjZy4LEoyjdeo2fIT6qJuV-bx6-CRWVuJH6QDL9W3yay1hDahK0GUfGm-Vnz5Hhj5SeMI0KI0hqqfKklmMvLmjFQkVOBC5gu316wVE2AXTfGkBKg/s500/logo-removebg-preview.png" class="h-20 mx-auto mb-4">
+                <h2 class="text-2xl font-bold text-orange-600">Setup Buka Toko</h2>
+            </div>
+            <div class="space-y-5">
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-2">Modal Tunai Awal (Rp)</label>
+                    <input type="number" id="input-initial-cash" placeholder="0" class="w-full p-4 border-2 border-orange-100 rounded-xl focus:border-orange-500 outline-none font-bold text-xl text-center">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-2 uppercase tracking-wider">Total Stok Dimsum (Butir)</label>
+                    <div class="relative">
+                        <input type="number" id="input-total-dimsum" placeholder="Contoh: 500" class="w-full p-4 border-2 border-orange-100 rounded-xl focus:border-orange-500 outline-none font-bold text-3xl text-center text-orange-600">
+                        <span class="absolute right-4 top-5 text-gray-400 font-bold">PCS</span>
+                    </div>
+                </div>
+                <button onclick="saveInitialSetup()" class="w-full bg-orange-600 hover:bg-orange-700 text-white font-bold py-4 rounded-2xl shadow-lg transition-all text-lg mt-4 uppercase tracking-widest">
+                    Buka Toko
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <header class="bg-orange-600 text-white p-3 shadow-md sticky top-0 z-40">
+        <div class="container mx-auto flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                <img src="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEiTP_ASczFu5plhK7npdhU2SCMk2fvFvwukpzSPRkKh2osQ9INco4XUMtDTWeTRb9RnFxPY9RiNz76TjZy4LEoyjdeo2fIT6qJuV-bx6-CRWVuJH6QDL9W3yay1hDahK0GUfGm-Vnz5Hhj5SeMI0KI0hqqfKklmMvLmjFQkVOBC5gu316wVE2AXTfGkBKg/s500/logo-removebg-preview.png" class="h-10 w-10">
+                <div>
+                    <h1 class="text-lg font-bold leading-none uppercase">Jiyast Mentai</h1>
+                    <div class="flex items-center gap-2 mt-1">
+                        <span class="text-[9px] bg-orange-800 px-2 py-0.5 rounded-full flex items-center gap-1">
+                            <i data-lucide="package" class="w-2.5 h-2.5"></i>
+                            Stok: <span id="header-stock-display">0</span> Butir
+                        </span>
+                    </div>
+                </div>
+            </div>
+            <div class="flex items-center gap-3">
+                <div id="clock" class="hidden md:block text-xs font-mono bg-orange-700/30 px-3 py-1 rounded-full border border-orange-500/30"></div>
+                <button onclick="showFinancialReport()" class="bg-white text-orange-600 p-2 rounded-lg hover:bg-orange-50 transition shadow-sm border border-orange-200">
+                    <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 container mx-auto p-4 flex flex-col md:flex-row gap-6">
+        <!-- Area Menu Kategori -->
+        <section class="w-full md:w-2/3 flex flex-col">
+            <div class="mb-4">
+                <h2 class="text-lg font-bold text-gray-700 flex items-center gap-2 mb-4">Menu Utama</h2>
+                <div id="category-area" class="space-y-3">
+                    <!-- Kategori akan di-generate oleh JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- Area Keranjang -->
+        <section class="w-full md:w-1/3 bg-white rounded-2xl shadow-xl border flex flex-col p-4 sticky top-20 h-fit max-h-[85vh]">
+            <div class="flex justify-between items-center mb-4 border-b pb-2">
+                <h2 class="font-bold text-orange-600 flex items-center gap-2"><i data-lucide="shopping-basket"></i> Keranjang</h2>
+                <button onclick="clearCart()" class="text-[10px] text-red-500 font-bold uppercase hover:underline">Hapus Semua</button>
+            </div>
+
+            <div id="cart-list" class="flex-1 overflow-y-auto space-y-3 min-h-[150px] pr-1">
+                <!-- Cart items -->
+            </div>
+
+            <div class="border-t pt-4 mt-4 space-y-3">
+                <div class="relative">
+                    <input type="text" id="cust-name" placeholder="Nama Pelanggan" class="w-full p-3 pl-10 text-sm border rounded-xl outline-none focus:border-orange-500 bg-gray-50 font-bold">
+                    <i data-lucide="user" class="w-4 h-4 absolute left-3 top-3.5 text-gray-400"></i>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-2">
+                    <div class="payment-option">
+                        <input type="radio" name="method" id="m_cash" value="Tunai" class="hidden" checked>
+                        <label for="m_cash" class="flex items-center justify-center p-3 border rounded-xl cursor-pointer text-xs font-bold gap-2 transition-all">
+                            <i data-lucide="banknote" class="w-4 h-4 text-green-600"></i> Tunai
+                        </label>
+                    </div>
+                    <div class="payment-option">
+                        <input type="radio" name="method" id="m_qris" value="QRIS" class="hidden">
+                        <label for="m_qris" class="flex items-center justify-center p-3 border rounded-xl cursor-pointer text-xs font-bold gap-2 transition-all">
+                            <i data-lucide="qr-code" class="w-4 h-4 text-blue-600"></i> QRIS
+                        </label>
+                    </div>
+                </div>
+
+                <div class="bg-orange-50 rounded-2xl p-4 mt-2">
+                    <div class="flex justify-between items-center">
+                        <span class="text-gray-500 text-xs font-bold uppercase tracking-wider">Total Bayar</span>
+                        <span id="grand-total" class="text-2xl font-bold text-orange-600">Rp 0</span>
+                    </div>
+                </div>
+
+                <button onclick="checkout()" class="w-full bg-orange-600 hover:bg-orange-700 text-white font-bold py-4 rounded-2xl shadow-lg active:scale-95 transition-all flex items-center justify-center gap-3 text-lg mt-2">
+                    <i data-lucide="send"></i> PROSES PESANAN
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <!-- Modal QRIS -->
+    <div id="qris-modal" class="fixed inset-0 bg-black/80 hidden flex items-center justify-center p-4 z-[60]">
+        <div class="bg-white rounded-3xl p-6 max-w-sm w-full text-center modal-fade-in">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="font-bold text-orange-600 uppercase tracking-widest text-sm">Pembayaran QRIS</h3>
+                <button onclick="closeQrisModal()" class="text-gray-400 hover:text-gray-600"><i data-lucide="x" class="w-6 h-6"></i></button>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border-4 border-orange-100 inline-block mb-4 shadow-inner">
+                <img id="qris-image" src="https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=JIYAST-MENTAI-PAYMENT" alt="QRIS Jiyast Mentai" class="w-64 h-64 mx-auto rounded-lg">
+            </div>
+            <div class="mb-6">
+                <p class="text-gray-500 text-xs uppercase font-bold">Total Tagihan</p>
+                <p id="qris-total-display" class="text-3xl font-black text-gray-800 tracking-tighter">Rp 0</p>
+            </div>
+            <button onclick="confirmQrisPayment()" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-4 rounded-2xl shadow-lg transition-all flex items-center justify-center gap-2">
+                <i data-lucide="check-circle"></i> KONFIRMASI SUDAH BAYAR
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal Laporan Ringkasan -->
+    <div id="report-modal" class="fixed inset-0 bg-black/70 hidden flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-3xl p-6 max-w-md w-full max-h-[90vh] overflow-y-auto shadow-2xl">
+            <h3 class="font-bold text-xl mb-6 border-b pb-4 text-gray-800">Ringkasan Hari Ini</h3>
+            <div id="report-content" class="space-y-4 text-sm"></div>
+            
+            <div class="mt-8 space-y-3">
+                <button onclick="closeReport()" class="w-full bg-gray-100 text-gray-700 py-3 rounded-xl font-bold uppercase tracking-widest text-xs">Kembali Beroperasi</button>
+                <button onclick="confirmCloseStore()" class="w-full bg-red-600 hover:bg-red-700 text-white py-4 rounded-xl font-bold uppercase tracking-widest text-xs flex items-center justify-center gap-2">
+                    <i data-lucide="power" class="w-4 h-4"></i> Tutup Toko & Selesai Hari Ini
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Konfirmasi Tutup Toko -->
+    <div id="close-store-modal" class="fixed inset-0 bg-black/90 hidden flex items-center justify-center p-4 z-[70]">
+        <div class="bg-white rounded-2xl p-8 max-w-sm w-full text-center shadow-2xl modal-fade-in">
+            <div class="w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                <i data-lucide="alert-triangle" class="w-8 h-8"></i>
+            </div>
+            <h3 class="text-xl font-bold text-gray-800 mb-2">Benar ingin Tutup Toko?</h3>
+            <p class="text-gray-500 text-sm mb-6">Seluruh data penjualan hari ini akan direkap dan sistem akan dikunci hingga besok.</p>
+            <div class="flex gap-3">
+                <button onclick="closeConfirmModal()" class="flex-1 bg-gray-100 py-3 rounded-xl font-bold text-gray-600">TIDAK</button>
+                <button onclick="finalStoreClosing()" class="flex-1 bg-red-600 py-3 rounded-xl font-bold text-white">YA, TUTUP</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Struk / Laporan Akhir -->
+    <div id="receipt-modal" class="fixed inset-0 bg-black/50 hidden flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-xl p-6 max-w-sm w-full shadow-2xl overflow-y-auto max-h-[90vh]">
+            <div id="receipt-content" class="receipt-font text-xs"></div>
+            <div class="mt-6 flex gap-2 no-print">
+                <button id="print-btn" onclick="window.print()" class="flex-1 bg-gray-100 py-3 rounded-lg font-bold text-xs">CETAK</button>
+                <button id="finish-btn" onclick="newOrder()" class="flex-[2] bg-orange-600 text-white py-3 rounded-lg font-bold text-xs uppercase">Selesai</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const menuData = [
+            {
+                category: "Dimsum Mentai",
+                items: [
+                    { id: 101, name: "Dimsum Mentai (4 pcs)", price: 22000, pcs: 4 },
+                    { id: 102, name: "Dimsum Mentai (6 pcs)", price: 33000, pcs: 6 },
+                    { id: 103, name: "Dimsum Mentai (8 pcs)", price: 44000, pcs: 8 },
+                    { id: 104, name: "Dimsum Mentai (10 pcs)", price: 55000, pcs: 10 },
+                ]
+            },
+            {
+                category: "Dimsum Original",
+                items: [
+                    { id: 201, name: "Dimsum Original (4 pcs)", price: 15000, pcs: 4 },
+                    { id: 202, name: "Dimsum Original (6 pcs)", price: 22000, pcs: 6 },
+                    { id: 203, name: "Dimsum Original (8 pcs)", price: 30000, pcs: 8 },
+                    { id: 204, name: "Dimsum Original (10 pcs)", price: 37000, pcs: 10 },
+                ]
+            },
+            {
+                category: "Dimsum Volcano",
+                items: [
+                    { id: 301, name: "Dimsum Volcano (4 pcs)", price: 18000, pcs: 4 },
+                    { id: 302, name: "Dimsum Volcano (6 pcs)", price: 27000, pcs: 6 },
+                    { id: 303, name: "Dimsum Volcano (8 pcs)", price: 36000, pcs: 8 },
+                    { id: 304, name: "Dimsum Volcano (10 pcs)", price: 45000, pcs: 10 },
+                ]
+            },
+            {
+                category: "Official Party Mentai",
+                items: [
+                    { id: 401, name: "Party Mentai (12 pcs)", price: 65000, pcs: 12 },
+                    { id: 402, name: "Party Mentai (16 pcs)", price: 80000, pcs: 16 },
+                    { id: 403, name: "Party Mentai (22 pcs)", price: 130000, pcs: 22 },
+                ]
+            },
+            {
+                category: "Official Party Original",
+                items: [
+                    { id: 501, name: "Party Original (12 pcs)", price: 45000, pcs: 12 },
+                    { id: 502, name: "Party Original (16 pcs)", price: 60000, pcs: 16 },
+                    { id: 503, name: "Party Original (22 pcs)", price: 85000, pcs: 22 },
+                ]
+            },
+            {
+                category: "Official Birthday Flat (Datar)",
+                items: [
+                    { id: 601, name: "Bday Flat (10 pcs)", price: 75000, pcs: 10 },
+                    { id: 602, name: "Bday Flat (12 pcs)", price: 85000, pcs: 12 },
+                ]
+            },
+            {
+                category: "Official Birthday Level (Bertingkat)",
+                items: [
+                    { id: 701, name: "Bday Level (10 pcs)", price: 85000, pcs: 10 },
+                    { id: 702, name: "Bday Level (12 pcs)", price: 95000, pcs: 12 },
+                ]
+            },
+            {
+                category: "Menu Tambahan",
+                items: [
+                    { id: 801, name: "Ekstra Mentai", price: 5000, pcs: 0 },
+                    { id: 802, name: "Lilin", price: 1000, pcs: 0 },
+                    { id: 803, name: "Topper", price: 1500, pcs: 0 },
+                    { id: 804, name: "Chilli Oil", price: 2000, pcs: 0 },
+                    { id: 805, name: "Keju Mozzarella", price: 6000, pcs: 0 },
+                    { id: 806, name: "Keju Slice", price: 2000, pcs: 0 },
+                ]
+            }
+        ];
+
+        let state = {
+            isStoreOpen: false,
+            initialCash: 0,
+            initialDimsum: 0,
+            currentDimsum: 0,
+            revenue: 0,
+            cart: [],
+            transactions: [],
+            queue: 0,
+            pendingTransaction: null
+        };
+
+        function init() {
+            lucide.createIcons();
+            startClock();
+            checkDailyReset();
+            loadState();
+            if (!state.isStoreOpen) showSetupModal();
+            else updateUI();
+        }
+
+        function loadState() {
+            const saved = localStorage.getItem('jiyast_app_state_v3');
+            if (saved) state = JSON.parse(saved);
+        }
+
+        function saveState() {
+            localStorage.setItem('jiyast_app_state_v3', JSON.stringify(state));
+        }
+
+        function checkDailyReset() {
+            const today = new Date().toDateString();
+            if (localStorage.getItem('jiyast_last_date') !== today) {
+                // Jangan reset paksa jika toko masih buka dari hari sebelumnya secara teknis
+                // Namun untuk demo ini, kita anggap ganti tanggal = butuh setup ulang
+                // localStorage.clear(); 
+            }
+        }
+
+        function showSetupModal() { document.getElementById('setup-modal').classList.remove('hidden'); }
+
+        function saveInitialSetup() {
+            const cash = parseInt(document.getElementById('input-initial-cash').value) || 0;
+            const dimsum = parseInt(document.getElementById('input-total-dimsum').value) || 0;
+            if (dimsum <= 0) return alert("Input stok dulu!");
+            state.initialCash = cash;
+            state.initialDimsum = dimsum;
+            state.currentDimsum = dimsum;
+            state.isStoreOpen = true;
+            state.revenue = 0;
+            state.transactions = [];
+            state.queue = 0;
+            saveState();
+            localStorage.setItem('jiyast_last_date', new Date().toDateString());
+            document.getElementById('setup-modal').classList.add('hidden');
+            updateUI();
+        }
+
+        function toggleCategory(index) {
+            const allCategories = document.querySelectorAll('.category-item');
+            const target = allCategories[index];
+            const isActive = target.classList.contains('category-active');
+            allCategories.forEach(c => c.classList.remove('category-active'));
+            if (!isActive) target.classList.add('category-active');
+        }
+
+        function updateUI() {
+            renderCategories();
+            updateCartUI();
+            document.getElementById('header-stock-display').innerText = state.currentDimsum;
+        }
+
+        function renderCategories() {
+            const area = document.getElementById('category-area');
+            area.innerHTML = menuData.map((cat, idx) => `
+                <div class="category-item bg-white rounded-2xl border shadow-sm transition-all overflow-hidden">
+                    <button onclick="toggleCategory(${idx})" class="w-full flex items-center justify-between p-4 hover:bg-gray-50 transition-colors">
+                        <span class="font-bold text-gray-700">${cat.category}</span>
+                        <i data-lucide="chevron-down" class="chevron-icon w-5 h-5 text-orange-600 transition-transform"></i>
+                    </button>
+                    <div class="category-content bg-gray-50/50">
+                        <div class="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            ${cat.items.map(item => {
+                                const isOutOfStock = item.pcs > 0 && state.currentDimsum < item.pcs;
+                                return `
+                                    <div onclick="${isOutOfStock ? '' : `addToCart(${item.id})`}" 
+                                         class="bg-white p-4 rounded-xl border border-gray-100 flex justify-between items-center cursor-pointer hover:border-orange-300 hover:shadow-sm active:scale-95 transition-all ${isOutOfStock ? 'opacity-40 grayscale pointer-events-none' : ''}">
+                                        <div>
+                                            <h4 class="font-bold text-xs text-gray-800">${item.name}</h4>
+                                            <p class="text-orange-600 font-bold text-xs mt-1">Rp ${item.price.toLocaleString('id-ID')}</p>
+                                        </div>
+                                        ${isOutOfStock ? '<span class="text-[8px] font-bold text-red-500 uppercase">Habis</span>' : '<i data-lucide="plus-circle" class="w-5 h-5 text-orange-400"></i>'}
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function addToCart(id) {
+            let itemData;
+            menuData.forEach(cat => {
+                const found = cat.items.find(i => i.id === id);
+                if (found) itemData = found;
+            });
+            const inCart = state.cart.find(c => c.id === id);
+            const totalButirCart = state.cart.reduce((s, i) => s + (i.pcs * i.qty), 0);
+            if (itemData.pcs > 0 && totalButirCart + itemData.pcs > state.currentDimsum) return alert("Stok dimsum tidak cukup!");
+            if (inCart) inCart.qty++;
+            else state.cart.push({ ...itemData, qty: 1 });
+            updateCartUI();
+        }
+
+        function changeCartQty(id, delta) {
+            const item = state.cart.find(c => c.id === id);
+            if (delta > 0 && item.pcs > 0) {
+                const totalButirCart = state.cart.reduce((s, i) => s + (i.pcs * i.qty), 0);
+                if (totalButirCart + item.pcs > state.currentDimsum) return alert("Stok habis!");
+            }
+            item.qty += delta;
+            if (item.qty <= 0) state.cart = state.cart.filter(c => c.id !== id);
+            updateCartUI();
+        }
+
+        function updateCartUI() {
+            const list = document.getElementById('cart-list');
+            if (state.cart.length === 0) {
+                list.innerHTML = `<div class="text-center py-12 opacity-30 text-xs">Keranjang Kosong</div>`;
+                document.getElementById('grand-total').innerText = "Rp 0";
+                return;
+            }
+            list.innerHTML = state.cart.map(item => `
+                <div class="flex items-center justify-between bg-white p-3 rounded-xl border shadow-sm">
+                    <div class="flex-1">
+                        <h4 class="text-[11px] font-bold text-gray-700">${item.name}</h4>
+                        <p class="text-[10px] text-orange-600 font-bold">Rp ${(item.price * item.qty).toLocaleString('id-ID')}</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="changeCartQty(${item.id}, -1)" class="w-6 h-6 bg-gray-100 rounded-md">-</button>
+                        <span class="text-xs font-bold w-4 text-center">${item.qty}</span>
+                        <button onclick="changeCartQty(${item.id}, 1)" class="w-6 h-6 bg-orange-600 text-white rounded-md">+</button>
+                    </div>
+                </div>
+            `).join('');
+            const total = state.cart.reduce((s, i) => s + (i.price * i.qty), 0);
+            document.getElementById('grand-total').innerText = `Rp ${total.toLocaleString('id-ID')}`;
+            lucide.createIcons();
+        }
+
+        function clearCart() { state.cart = []; updateCartUI(); }
+
+        function checkout() {
+            if (state.cart.length === 0) return alert("Pilih menu!");
+            const total = state.cart.reduce((s, i) => s + (i.price * i.qty), 0);
+            const method = document.querySelector('input[name="method"]:checked').value;
+            const customer = document.getElementById('cust-name').value || "Pelanggan";
+            const trans = {
+                id: Date.now(), customer, method, items: [...state.cart], total,
+                time: new Date().toLocaleTimeString('id-ID'), date: new Date().toLocaleDateString('id-ID'),
+                queue: state.queue + 1,
+                totalPcs: state.cart.reduce((s, i) => s + (i.pcs * i.qty), 0)
+            };
+            if (method === 'QRIS') {
+                state.pendingTransaction = trans;
+                showQrisModal(total);
+            } else {
+                processTransaction(trans);
+            }
+        }
+
+        function showQrisModal(total) {
+            document.getElementById('qris-total-display').innerText = `Rp ${total.toLocaleString('id-ID')}`;
+            document.getElementById('qris-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeQrisModal() {
+            document.getElementById('qris-modal').classList.add('hidden');
+            state.pendingTransaction = null;
+        }
+
+        function confirmQrisPayment() {
+            if (state.pendingTransaction) {
+                processTransaction(state.pendingTransaction);
+                document.getElementById('qris-modal').classList.add('hidden');
+                state.pendingTransaction = null;
+            }
+        }
+
+        function processTransaction(trans) {
+            state.currentDimsum -= trans.totalPcs;
+            state.revenue += trans.total;
+            state.queue = trans.queue;
+            state.transactions.push(trans);
+            saveState();
+            showReceipt(trans);
+            updateUI();
+        }
+
+        function showReceipt(data) {
+            const itemsHtml = data.items.map(i => `<div class="flex justify-between my-1"><span class="max-w-[140px]">${i.name} x${i.qty}</span><span>Rp ${(i.price * i.qty).toLocaleString('id-ID')}</span></div>`).join('');
+            document.getElementById('receipt-content').innerHTML = `
+                <div class="text-center mb-4">
+                    <h2 class="font-bold text-lg uppercase">Jiyast Mentai</h2>
+                    <p class="text-[9px] uppercase">${data.date} | ${data.time}</p>
+                </div>
+                <div class="border-t border-dashed my-2"></div>
+                <div class="flex justify-between font-bold text-xl mb-2"><span>#${data.queue}</span><span>${data.customer}</span></div>
+                <div class="text-[10px]">Payment: ${data.method}</div>
+                <div class="border-t border-dashed my-2"></div>
+                ${itemsHtml}
+                <div class="border-t border-dashed my-2"></div>
+                <div class="flex justify-between font-bold text-sm"><span>TOTAL:</span><span>Rp ${data.total.toLocaleString('id-ID')}</span></div>
+                <p class="text-center mt-4 italic opacity-50">Terima Kasih!</p>
+            `;
+            document.getElementById('print-btn').classList.remove('hidden');
+            document.getElementById('finish-btn').innerText = "SELESAI";
+            document.getElementById('receipt-modal').classList.remove('hidden');
+        }
+
+        function newOrder() {
+            if (!state.isStoreOpen) {
+                location.reload(); // Refresh setelah tutup toko total
+                return;
+            }
+            document.getElementById('receipt-modal').classList.add('hidden');
+            document.getElementById('cust-name').value = "";
+            clearCart();
+        }
+
+        function showFinancialReport() {
+            const totalTerjual = state.initialDimsum - state.currentDimsum;
+            const cashTotal = state.transactions.filter(t => t.method === 'Tunai').reduce((s, t) => s + t.total, 0);
+            const qrisTotal = state.transactions.filter(t => t.method === 'QRIS').reduce((s, t) => s + t.total, 0);
+
+            document.getElementById('report-content').innerHTML = `
+                <div class="space-y-4">
+                    <div class="bg-orange-600 text-white p-4 rounded-2xl shadow-lg">
+                        <p class="text-[10px] font-bold opacity-70 uppercase">Total Omzet Hari Ini</p>
+                        <p class="text-2xl font-bold">Rp ${state.revenue.toLocaleString('id-ID')}</p>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div class="bg-gray-50 p-3 rounded-xl border">
+                            <p class="text-[9px] uppercase text-gray-400">Butir Terjual</p>
+                            <p class="font-bold text-lg text-red-600">${totalTerjual} Pcs</p>
+                        </div>
+                        <div class="bg-gray-50 p-3 rounded-xl border">
+                            <p class="text-[9px] uppercase text-gray-400">Sisa Stok</p>
+                            <p class="font-bold text-lg text-green-600">${state.currentDimsum} Pcs</p>
+                        </div>
+                    </div>
+                    <div class="bg-white border p-4 rounded-xl space-y-2">
+                        <div class="flex justify-between text-xs"><span>Modal Awal:</span><span>Rp ${state.initialCash.toLocaleString('id-ID')}</span></div>
+                        <div class="flex justify-between text-xs"><span>Tunai:</span><span>Rp ${cashTotal.toLocaleString('id-ID')}</span></div>
+                        <div class="flex justify-between text-xs border-t pt-1 font-bold"><span>Uang di Laci:</span><span class="text-orange-600">Rp ${(state.initialCash + cashTotal).toLocaleString('id-ID')}</span></div>
+                        <div class="flex justify-between text-xs"><span>Total QRIS:</span><span class="text-blue-600 font-bold">Rp ${qrisTotal.toLocaleString('id-ID')}</span></div>
+                    </div>
+                </div>
+            `;
+            document.getElementById('report-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function confirmCloseStore() {
+            document.getElementById('close-store-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('close-store-modal').classList.add('hidden');
+        }
+
+        function finalStoreClosing() {
+            // Tutup semua modal sebelumnya
+            document.getElementById('close-store-modal').classList.add('hidden');
+            document.getElementById('report-modal').classList.add('hidden');
+            
+            // Rekap data untuk struk tutup toko
+            const cashTotal = state.transactions.filter(t => t.method === 'Tunai').reduce((s, t) => s + t.total, 0);
+            const qrisTotal = state.transactions.filter(t => t.method === 'QRIS').reduce((s, t) => s + t.total, 0);
+            const totalTerjual = state.initialDimsum - state.currentDimsum;
+
+            document.getElementById('receipt-content').innerHTML = `
+                <div class="text-center mb-4">
+                    <h2 class="font-bold text-lg uppercase">LAPORAN TUTUP TOKO</h2>
+                    <p class="text-[9px] uppercase">JIYAST MENTAI RAJEG</p>
+                    <p class="text-[9px]">${new Date().toLocaleDateString('id-ID')} | ${new Date().toLocaleTimeString('id-ID')}</p>
+                </div>
+                <div class="border-t border-dashed my-2"></div>
+                <div class="space-y-1">
+                    <div class="flex justify-between"><span>MODAL AWAL</span><span>Rp ${state.initialCash.toLocaleString('id-ID')}</span></div>
+                    <div class="flex justify-between"><span>TOTAL TUNAI</span><span>Rp ${cashTotal.toLocaleString('id-ID')}</span></div>
+                    <div class="flex justify-between font-bold border-t pt-1"><span>UANG DI LACI</span><span>Rp ${(state.initialCash + cashTotal).toLocaleString('id-ID')}</span></div>
+                </div>
+                <div class="border-t border-dashed my-2"></div>
+                <div class="space-y-1">
+                    <div class="flex justify-between"><span>OMZET QRIS</span><span>Rp ${qrisTotal.toLocaleString('id-ID')}</span></div>
+                    <div class="flex justify-between font-bold text-sm mt-2"><span>TOTAL OMZET</span><span>Rp ${state.revenue.toLocaleString('id-ID')}</span></div>
+                </div>
+                <div class="border-t border-dashed my-2"></div>
+                <div class="space-y-1">
+                    <div class="flex justify-between"><span>DIMSUM TERJUAL</span><span>${totalTerjual} PCS</span></div>
+                    <div class="flex justify-between"><span>SISA STOK</span><span>${state.currentDimsum} PCS</span></div>
+                </div>
+                <div class="border-t border-dashed my-4"></div>
+                <div class="text-center italic opacity-60">Sistem akan segera dikunci.</div>
+            `;
+
+            // Ubah tombol Selesai menjadi Refresh aplikasi
+            document.getElementById('print-btn').classList.add('hidden');
+            document.getElementById('finish-btn').innerText = "KELUAR & RESET DATA";
+            
+            // Tandai toko tutup di state & simpan
+            state.isStoreOpen = false;
+            saveState();
+            localStorage.clear(); // Bersihkan semua untuk besok pagi
+
+            document.getElementById('receipt-modal').classList.remove('hidden');
+        }
+
+        function closeReport() { document.getElementById('report-modal').classList.add('hidden'); }
+        function startClock() { setInterval(() => { document.getElementById('clock').innerText = new Date().toLocaleTimeString('id-ID'); }, 1000); }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
